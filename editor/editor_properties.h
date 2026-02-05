@@ -141,11 +141,13 @@ class EditorPropertyPath : public EditorProperty {
 	EditorFileDialog *dialog = nullptr;
 	LineEdit *path = nullptr;
 	Button *path_edit = nullptr;
+	Button *path_show_in_file_manager = nullptr;
 
 	String _get_path_text();
 
 	void _path_selected(const String &p_path);
 	void _path_pressed();
+	void _show_in_file_manager_pressed();
 	void _path_focus_exited();
 	void _drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from);
 	bool _can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
