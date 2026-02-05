@@ -31,6 +31,9 @@
 #include "editor_properties.h"
 
 #include "core/config/project_settings.h"
+#include "core/io/dir_access.h"
+#include "core/io/file_access.h"
+#include "core/os/os.h"
 #include "editor/create_dialog.h"
 #include "editor/editor_node.h"
 #include "editor/editor_properties_array_dict.h"
@@ -531,6 +534,45 @@ void EditorPropertyPath::_path_pressed() {
 	dialog->popup_file_dialog();
 }
 
+void EditorPropertyPath::_show_in_file_manager_pressed() {
+	String target_path = _get_path_text().strip_edges();
+	if (target_path.begins_with("file://")) {
+		target_path = target_path.trim_prefix("file://");
+	}
+
+	if (target_path.is_empty()) {
+		EditorNode::get_singleton()->show_warning(vformat(TTR("Path not found: %s"), target_path));
+		return;
+	}
+
+	bool open_folder = true;
+	if (folder) {
+		if (!DirAccess::dir_exists_absolute(target_path)) {
+			const String target_dir = target_path.get_base_dir();
+			if (!DirAccess::dir_exists_absolute(target_dir)) {
+				EditorNode::get_singleton()->show_warning(vformat(TTR("Path not found: %s"), target_path));
+				return;
+			}
+			target_path = target_dir;
+		}
+	} else {
+		if (FileAccess::exists(target_path)) {
+			open_folder = false;
+		} else if (!DirAccess::dir_exists_absolute(target_path)) {
+			const String target_dir = target_path.get_base_dir();
+			if (!DirAccess::dir_exists_absolute(target_dir)) {
+				EditorNode::get_singleton()->show_warning(vformat(TTR("Path not found: %s"), target_path));
+				return;
+			}
+			target_path = target_dir;
+		}
+	}
+
+	if (OS::get_singleton()->shell_show_in_file_manager(target_path, open_folder) != OK) {
+		EditorNode::get_singleton()->show_warning(vformat(TTR("Could not show path in file manager: %s"), target_path));
+	}
+}
+
 void EditorPropertyPath::update_property() {
 	String full_path = _get_path_text();
 	path->set_text(full_path);
@@ -541,6 +583,11 @@ void EditorPropertyPath::setup(const Vector<String> &p_extensions, bool p_folder
 	extensions = p_extensions;
 	folder = p_folder;
 	global = p_global;
+#if defined(ANDROID_ENABLED) || defined(WEB_ENABLED)
+	path_show_in_file_manager->hide();
+#else
+	path_show_in_file_manager->set_visible(global);
+#endif
 }
 
 void EditorPropertyPath::set_save_mode() {
@@ -556,6 +603,8 @@ void EditorPropertyPath::_notification(int p_what) {
 			} else {
 				path_edit->set_button_icon(get_editor_theme_icon(SNAME("FileBrowse")));
 			}
+			path_show_in_file_manager->set_button_icon(get_editor_theme_icon(SNAME("Load")));
+			path_show_in_file_manager->set_tooltip_text(TTR("Show in File Manager"));
 		} break;
 	}
 }
@@ -616,9 +665,17 @@ EditorPropertyPath::EditorPropertyPath() {
 	path_edit = memnew(Button);
 	path_edit->set_clip_text(true);
 	path_hb->add_child(path_edit);
+
+	path_show_in_file_manager = memnew(Button);
+	path_show_in_file_manager->set_clip_text(true);
+	path_hb->add_child(path_show_in_file_manager);
+#if defined(ANDROID_ENABLED) || defined(WEB_ENABLED)
+	path_show_in_file_manager->hide();
+#endif
 	add_focusable(path);
 	dialog = nullptr;
 	path_edit->connect(SceneStringName(pressed), callable_mp(this, &EditorPropertyPath::_path_pressed));
+	path_show_in_file_manager->connect(SceneStringName(pressed), callable_mp(this, &EditorPropertyPath::_show_in_file_manager_pressed));
 }
 
 ///////////////////// CLASS NAME /////////////////////////
